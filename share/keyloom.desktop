@@ -1,0 +1,9 @@
+[Desktop Entry]
+Type=Application
+Name=Keyloom
+Comment=Learn touch typing with guided offline lessons
+Exec=keyloom
+Icon=keyloom
+Terminal=false
+Categories=Education;
+StartupWMClass=keyloom
