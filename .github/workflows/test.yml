@@ -62,7 +62,12 @@ jobs:
         run: |
           docker run --rm -i -v "$PWD/dist:/out" -e VERSION -e ARCH "$IMAGE" bash -euo pipefail <<'BUILD'
           test "$(uname -m)" = "$ARCH"
-          pacman -Syu --noconfirm --needed base-devel cmake hicolor-icon-theme qt6-base qt6-declarative qt6-svg qt6-wayland ttf-liberation desktop-file-utils
+          # Hosted ARM runners reject the downloader's Landlock rules inside Docker.
+          download_options=()
+          if [[ $ARCH == aarch64 ]]; then
+            download_options+=(--disable-sandbox-filesystem)
+          fi
+          pacman -Syu "${download_options[@]}" --noconfirm --needed base-devel cmake hicolor-icon-theme qt6-base qt6-declarative qt6-svg qt6-wayland ttf-liberation desktop-file-utils
           useradd --create-home builder
           cd /home/builder
           cp "/out/keyloom-$VERSION.tar.gz" .
