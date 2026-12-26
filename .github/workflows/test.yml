@@ -1,48 +1,103 @@
-name: Test
-
+name: Build and release
 on:
   pull_request:
   push:
     branches: [main, master]
+    tags: ['v*']
+  workflow_dispatch:
 
 permissions:
   contents: read
 
 jobs:
-  test:
-    name: Build and test
+  source:
     runs-on: ubuntu-latest
-    # The app ships as an Arch package built against Arch's Qt, so it's tested there.
-    container: archlinux:latest
-    defaults:
-      run:
-        shell: bash
+    outputs:
+      version: ${{ steps.archive.outputs.version }}
     steps:
-      - name: Install git for the checkout
-        run: pacman -Syu --noconfirm --needed git
-
       - uses: actions/checkout@v4
-
-      - name: Install the package's dependencies
-        # The package lives in omarchy-pkgs, so its PKGBUILD is the one list of what the app needs and CI reads it rather than keeping a copy.
+        with:
+          persist-credentials: false
+      - id: archive
+        shell: bash
         run: |
-          curl -fsSL "https://raw.githubusercontent.com/omacom/omarchy-pkgs/master/pkgbuilds/${{ github.event.repository.name }}/PKGBUILD" -o "$RUNNER_TEMP/PKGBUILD"
-          source "$RUNNER_TEMP/PKGBUILD"
-          deps=("${depends[@]}" "${makedepends[@]}" "${checkdepends[@]}")
-          pacman -S --noconfirm --needed base-devel cmake dbus "${deps[@]%%[<>=]*}"
+          version=$(sed -nE 's/.*setApplicationVersion\("([0-9.]+)"\).*/\1/p' src/main.cpp)
+          [[ $version =~ ^[0-9]+\.[0-9]+\.[0-9]+$ ]]
+          if [[ $GITHUB_REF_TYPE == tag ]]; then
+            [[ $GITHUB_REF_NAME == "v$version" ]]
+          fi
+          echo "version=$version" >> "$GITHUB_OUTPUT"
+          mkdir dist
+          git archive --prefix="keyloom-$version/" HEAD | gzip -n > "dist/keyloom-$version.tar.gz"
+      - uses: actions/upload-artifact@v4
+        with:
+          name: source
+          path: dist/*.tar.gz
+          if-no-files-found: error
 
-      - name: Set up a user and a locale like a desktop's
-        # Root can read any file, so tests about unreadable ones need an ordinary user, with a second group for tests that change a file's group; and the container generates no locale.
+  build:
+    needs: source
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - arch: x86_64
+            runner: ubuntu-24.04
+            image: archlinux:base-devel
+          - arch: aarch64
+            runner: ubuntu-24.04-arm
+            image: menci/archlinuxarm:base-devel
+    runs-on: ${{ matrix.runner }}
+    steps:
+      - uses: actions/download-artifact@v4
+        with:
+          name: source
+          path: dist
+      - name: Build and test as an unprivileged user
+        shell: bash
+        env:
+          VERSION: ${{ needs.source.outputs.version }}
+          IMAGE: ${{ matrix.image }}
+          ARCH: ${{ matrix.arch }}
         run: |
-          useradd -m tester
-          groupadd other
-          usermod -aG other tester
-          chown -R tester .
-          sed -i 's/^#en_US.UTF-8/en_US.UTF-8/' /etc/locale.gen
-          locale-gen
+          docker run --rm -i -v "$PWD/dist:/out" -e VERSION -e ARCH "$IMAGE" bash -euo pipefail <<'BUILD'
+          test "$(uname -m)" = "$ARCH"
+          pacman -Syu --noconfirm --needed base-devel cmake hicolor-icon-theme qt6-base qt6-declarative qt6-svg qt6-wayland ttf-liberation desktop-file-utils
+          useradd --create-home builder
+          cd /home/builder
+          cp "/out/keyloom-$VERSION.tar.gz" .
+          bsdtar -xOf "keyloom-$VERSION.tar.gz" "keyloom-$VERSION/bin/arch-package" > recipe
+          runuser -u builder -- bash recipe "$VERSION"
+          file="keyloom-$VERSION-1-$ARCH.pkg.tar.zst"
+          pacman -Qip "$file"
+          desktop-file-validate pkg/keyloom/usr/share/applications/keyloom.desktop
+          cp "$file" /out/
+          BUILD
+      - uses: actions/upload-artifact@v4
+        with:
+          name: keyloom-${{ matrix.arch }}
+          path: dist/*.pkg.tar.zst
+          if-no-files-found: error
 
-      - name: Build
-        run: su tester -c bin/build
-
-      - name: Test
-        run: su tester -c 'LANG=en_US.UTF-8 dbus-run-session -- bin/test'
+  release:
+    if: github.event_name == 'push' && startsWith(github.ref, 'refs/tags/v')
+    needs: [source, build]
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/download-artifact@v4
+        with:
+          path: dist
+          merge-multiple: true
+      - name: Publish both architectures and the exact source used to build them
+        working-directory: dist
+        env:
+          GH_TOKEN: ${{ github.token }}
+          VERSION: ${{ needs.source.outputs.version }}
+        run: |
+          sha256sum "keyloom-$VERSION.tar.gz" "keyloom-$VERSION-1-x86_64.pkg.tar.zst" "keyloom-$VERSION-1-aarch64.pkg.tar.zst" > SHA256SUMS
+          gh release create "$GITHUB_REF_NAME" --repo "$GITHUB_REPOSITORY" --verify-tag --title "Keyloom $VERSION" --notes-file ../RELEASE.md *.pkg.tar.zst *.tar.gz SHA256SUMS

@@ -71,7 +71,7 @@ Outer digits|29|Return your ring fingers to S and L after each number.|s2s l9l 2
 Number row|10|Reach with your little fingers. Keep the rest of each hand relaxed.|a1a ;0; 10 01 12 90|12345 67890 09876 54321|101 202 303 404 505|There are 10 rows.|Each box holds 12 pens.|We packed 120 pens.
 Dates and times|:|Hold left Shift while tapping semicolon for a colon.|09:15 10:30 17:45 20:00|12/03/2026 01/09/2027|08:00 to 12:00|Meet at 14:25 on 3/5.|The train left at 7:50.|We arrived at 10:05.
 Ranges and joins|-_|Use the right little finger for the hyphen. Add left Shift for underscore.|a-b x-y 1-2 a_b x_y|2026-03-14 08-12 21-24|first_name last_name|a well-lit room|Pick a two-digit code.|Open page_01 and read.
-Energy and mail|!@|Hold right Shift for the first two number keys.|1! 2@ hi! me@home|hello! Thanks! Great!|sam@example.org|Meet me at noon!|Send it to jo@test.net|before 12:00 today!
+Energy and mail|!@|Hold right Shift for the first two number keys.|1! 2@ hi! me@home|hello! Thanks! Great!|sam@example.org|Meet me at noon!|Send it to jo@example.net|before 12:00 today!
 Prices and rates|#$%|Use the opposite Shift key for each symbol.|3# 4$ 5% #1 #2 #3|$12 $3.50 15% 50% 100%|order #42 total $18.25|Save 20% on all books.|Item #7 costs $24.|We paid $19.20 today.
 Paired marks|()&|Use left Shift for these right hand symbols.|7& 9( 0) (a) (b) (c)|black & white (2026)|Mia & Jo (room 4)|Read the note (page 9).|Tea & coffee cost $4.|We meet at 6 (sharp).
 Equations|+=*|Reach past the hyphen for equals. Add left Shift for plus.|1+2 3*4 6/2 a=b|2 + 3 = 5  4 * 3 = 12|15 / 5 = 3  9 - 2 = 7|A = 10 and B = 2.|A + B = 12|A * B = 20

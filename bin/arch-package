@@ -1,0 +1,39 @@
+#!/usr/bin/env bash
+# Build from the release source archive in the current, disposable build directory.
+set -euo pipefail
+version=${1:?usage: arch-package VERSION}
+[[ $version =~ ^[0-9]+\.[0-9]+\.[0-9]+$ ]]
+archive="keyloom-$version.tar.gz"
+[[ -f $archive && ! -e PKGBUILD ]]
+printf 'pkgver=%s\n' "$version" >PKGBUILD
+cat >>PKGBUILD <<'RECIPE'
+pkgname=keyloom
+url='https://github.com/unclassified123/keyloom-typing'
+pkgrel=1
+pkgdesc='Offline touch typing tutor with guided English QWERTY lessons and key drills'
+arch=('x86_64' 'aarch64')
+license=('MIT')
+depends=('hicolor-icon-theme' 'qt6-base' 'qt6-declarative' 'qt6-svg' 'qt6-wayland')
+makedepends=('cmake' 'gcc' 'make')
+checkdepends=('ttf-liberation')
+options=('!debug' '!lto')
+source=("$pkgname-$pkgver.tar.gz")
+
+build() {
+  cd "$srcdir/$pkgname-$pkgver"
+  cmake -B build -S . -DCMAKE_BUILD_TYPE=Release -DCMAKE_INSTALL_PREFIX=/usr
+  cmake --build build -j4
+}
+
+check() {
+  cd "$srcdir/$pkgname-$pkgver"
+  QT_QPA_PLATFORM=offscreen QT_QUICK_BACKEND=software ctest --test-dir build --output-on-failure --no-tests=error
+}
+
+package() {
+  cd "$srcdir/$pkgname-$pkgver"
+  DESTDIR="$pkgdir" cmake --install build
+}
+RECIPE
+printf "sha256sums=('%s')\n" "$(sha256sum "$archive" | cut -d' ' -f1)" >>PKGBUILD
+PKGEXT=.pkg.tar.zst makepkg --noconfirm
