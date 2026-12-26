@@ -175,9 +175,12 @@ private slots:
         const QString path=dir.filePath("progress");
         Backend b(path);
         auto lessons=b.property("course").toList();
+        QCOMPARE(lessons.size(),88);
         QString known=" ";
         for(int i=0;i<lessons.size();++i) {
             b.select(i);
+            QCOMPARE(b.lines().size(),6);
+            for (const auto &line:b.lines()) QVERIFY(!line.isEmpty() && line.size()<=27);
             QCOMPARE(b.state()["lesson"].toInt(),i);
             QString keys=lessons[i].toMap()["keys"].toString();
             known += keys=="Shift" ? "ABCDEFGHIJKLMNOPQRSTUVWXYZ" : keys;
@@ -190,6 +193,41 @@ private slots:
         }
         Backend restored(path);
         QCOMPARE(restored.state()["lesson"].toInt(),lessons.size()-1);
+    }
+
+    void legacyProgress() {
+        QTemporaryDir dir;
+        auto file=dir.filePath("progress");
+        QSettings old(file,QSettings::IniFormat);
+        old.setValue("0",98);
+        old.setValue("1",96);
+        old.setValue("2",87);
+        old.sync();
+        Backend b(file);
+        QCOMPARE(b.state()["lesson"].toInt(),4);
+        QCOMPARE(b.state()["best"].toList().at(2).toInt(),96);
+        QCOMPARE(b.stats()["passed"].toInt(),2);
+        QCOMPARE(b.stats()["recent"].toList().size(),0);
+    }
+
+    void keyHistoryAndDrill() {
+        QTemporaryDir dir;
+        auto file=dir.filePath("progress");
+        Backend b(file);
+        b.press("j");
+        for (auto c:b.lines().join(' ')) b.press(c);
+        Backend restored(file);
+        auto stats=restored.stats();
+        QCOMPARE(stats["recent"].toList().size(),1);
+        QCOMPARE(stats["miss"].toInt(),1);
+        QCOMPARE(stats["ranked"].toList().first().toMap()["key"].toString(),QString("f"));
+        restored.train("f");
+        QVERIFY(restored.state()["drill"].toBool());
+        for (const auto &line:restored.lines()) QVERIFY(line.contains("f"));
+        for (auto c:restored.lines().join(' ')) restored.press(c);
+        QCOMPARE(restored.state()["unlocked"].toInt(),1);
+        QCOMPARE(restored.stats()["recent"].toList().size(),2);
+        QCOMPARE(restored.stats()["passed"].toInt(),1);
     }
 
     void retryWeakKey() {
@@ -435,6 +473,9 @@ private slots:
             QTest::qWait(100);
             window->grabWindow().save(qEnvironmentVariable("KEYLOOM_TEST_SHOT"));
         }
+        QTest::keyClick(window, Qt::Key_P,Qt::ControlModifier);
+        QTRY_COMPARE(window->property("mode").toInt(),3);
+        QTest::keyClick(window, Qt::Key_Escape);
         QTest::keyClick(window, Qt::Key_Return);
         QCOMPARE(backend.state()["lesson"].toInt(),1);
         QVERIFY2(warnings.isEmpty(), qPrintable(warnings.join('\n')));
