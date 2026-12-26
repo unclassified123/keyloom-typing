@@ -1,3 +1,4 @@
+#include <QScopeGuard>
 #include <QImage>
 #include <QDir>
 #include <QFile>
@@ -193,6 +194,56 @@ private slots:
         }
         Backend restored(path);
         QCOMPARE(restored.state()["lesson"].toInt(),lessons.size()-1);
+    }
+
+    void systemAccountsKeepSeparateProgress() {
+        // Use the production QStandardPaths lookup, with a different data home
+        // for each simulated login. Never touch the developer's personal data.
+        QTemporaryDir a, b;
+        QVERIFY(a.isValid() && b.isValid());
+        const auto oldData = qgetenv("XDG_DATA_HOME");
+        const auto oldName = QCoreApplication::applicationName();
+        auto restore = qScopeGuard([&] {
+            if (oldData.isNull()) qunsetenv("XDG_DATA_HOME");
+            else qputenv("XDG_DATA_HOME",oldData);
+            QCoreApplication::setApplicationName(oldName);
+        });
+        QCoreApplication::setApplicationName("keyloom");
+        auto login = [](const QTemporaryDir &dir) {
+            return qputenv("XDG_DATA_HOME",dir.path().toUtf8());
+        };
+        QVERIFY(login(a));
+        {
+            Backend first;
+            first.press("x");
+            for (auto c:first.lines().join(' ')) first.press(c);
+            QVERIFY(QFile::exists(a.filePath("keyloom/progress.ini")));
+        }
+        QVERIFY(login(b));
+        {
+            Backend second;
+            QCOMPARE(second.state()["lesson"].toInt(),0);
+            QCOMPARE(second.stats()["passed"].toInt(),0);
+            QVERIFY(second.stats()["recent"].toList().isEmpty());
+            QVERIFY(second.stats()["ranked"].toList().isEmpty());
+            for (int i=0;i<16;++i) second.press("x");
+            for (auto c:second.lines().join(' ')) second.press(c);
+            QVERIFY(QFile::exists(b.filePath("keyloom/progress.ini")));
+        }
+        QVERIFY(login(a));
+        {
+            Backend first;
+            QCOMPARE(first.state()["lesson"].toInt(),1);
+            QCOMPARE(first.stats()["miss"].toInt(),1);
+            QCOMPARE(first.stats()["passed"].toInt(),1);
+            QCOMPARE(first.stats()["recent"].toList().size(),1);
+        }
+        QVERIFY(login(b));
+        Backend second;
+        QCOMPARE(second.state()["lesson"].toInt(),0);
+        QCOMPARE(second.stats()["miss"].toInt(),16);
+        QCOMPARE(second.stats()["passed"].toInt(),0);
+        QCOMPARE(second.stats()["recent"].toList().size(),1);
     }
 
     void legacyProgress() {

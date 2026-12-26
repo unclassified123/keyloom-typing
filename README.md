@@ -28,3 +28,7 @@ Lessons 1–44 pair new reaches with consolidation. Lessons 45–66 build word p
 ![Progress with example data](progress.png)
 
 Progress retains the last 100 completed attempts locally, including repeat attempts and separate drills. Each chart reads from oldest to newest. Red bars indicate accuracy below 95%. Speed uses five correct characters per word including spaces. The clock stops when the app loses focus or you open a menu and restarts on the next input. The history table lists the newest attempts first. Select a key in the breakdown to practice it using unlocked material. This replaces the current exercise without changing course scores or unlocks.
+
+## Multiple Linux accounts
+
+A system package installs the same executable, launcher, icon and license under `/usr` for all users. Run Keyloom as the signed-in desktop user. The app reads and writes that account's own Qt application data file, `$XDG_DATA_HOME/keyloom/progress.ini` (normally `~/.local/share/keyloom/progress.ini`). No Keyloom login is required. The file contains both scores and analytics. Installing, upgrading or removing the package leaves this file alone. Users sharing a single Linux login also share a Keyloom history.
