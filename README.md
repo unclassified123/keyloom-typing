@@ -8,10 +8,10 @@ Keyloom runs offline as a native Qt 6 app. It follows your Omarchy theme and wor
 
 ## Install on Omarchy or Arch Linux
 
-For a tagged release, open [Releases](https://github.com/unclassified123/keyloom-typing/releases). Run `uname -m` to choose the package that matches your machine. Download the matching `.pkg.tar.zst` file and `SHA256SUMS` to the same folder. From that folder, run the following for version 0.2.1.
+For a tagged release, open [Releases](https://github.com/unclassified123/keyloom-typing/releases). Run `uname -m` to choose the package that matches your machine. Download the matching `.pkg.tar.zst` file and `SHA256SUMS` to the same folder. From that folder, run the following for version 0.2.2.
 
 ```bash
-pkg="keyloom-0.2.1-1-$(uname -m).pkg.tar.zst"
+pkg="keyloom-0.2.2-1-$(uname -m).pkg.tar.zst"
 grep -F "  $pkg" SHA256SUMS | sha256sum --check - && sudo pacman -U "./$pkg"
 ```
 

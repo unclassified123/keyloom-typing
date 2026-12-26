@@ -1,4 +1,4 @@
-# Keyloom 0.2.1
+# Keyloom 0.2.2
 
 A native, offline typing tutor for Linux. Learn English QWERTY from the first two keys through 88 lessons, with a finger guide, accuracy-based progression, and drills for your most missed keys.
 
